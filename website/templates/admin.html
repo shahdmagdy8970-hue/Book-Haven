@@ -1,0 +1,234 @@
+{% extends "layout.html" %}
+{% block title %}Admin{% endblock %}
+{% block content %}
+<div class="page-head">
+    <h1>Admin</h1>
+    <p>Add, edit and delete books and authors, choose the featured book, and mark a book as lent or returned. Members only see the Books, Favorites and Search pages.</p>
+</div>
+
+{% if errors %}
+<div class="alert alert-danger">
+    <ul class="mb-0 ps-3">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<div class="stats">
+    <div class="stat-card"><span>Books</span><strong>{{ stats.total_books }}</strong></div>
+    <div class="stat-card"><span>Authors</span><strong>{{ stats.total_authors }}</strong></div>
+    <div class="stat-card"><span>Members</span><strong>{{ stats.total_members }}</strong></div>
+    <div class="stat-card"><span>Loans</span><strong>{{ stats.total_loans }}</strong></div>
+    <div class="stat-card"><span>Ratings</span><strong>{{ stats.total_reviews }}</strong></div>
+    <div class="stat-card"><span>Average price</span><strong>{{ "%.2f"|format(stats.average_price|float) }}</strong></div>
+</div>
+
+<nav class="jump" aria-label="Jump to">
+    <a href="#add">Add a book or an author</a>
+    <a href="#books">Books</a>
+    <a href="#authors">Authors</a>
+</nav>
+
+<!-- ADD -->
+<section id="add" class="admin-section">
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <div class="panel h-100">
+                <h2 class="h4">Add a book</h2>
+                <p class="section-subtitle mb-4">Title, price, author, publisher, category and a cover.</p>
+                <form method="POST" action="{{ url_for('admin_dashboard') }}" enctype="multipart/form-data">
+                    <input type="hidden" name="kind" value="book">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label" for="b-title">Book title</label>
+                            <input class="form-control" id="b-title" name="title" value="{{ form.get('title', '') }}" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="b-price">Price</label>
+                            <input class="form-control" id="b-price" name="price" type="number" min="0" step="0.01" value="{{ form.get('price', '') }}" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="b-author">Author</label>
+                            <select class="form-select" id="b-author" name="author_id" required>
+                                <option value="">Choose</option>
+                                {% for a in authors %}<option value="{{ a.author_id }}" {% if form.get('author_id') == a.author_id|string %}selected{% endif %}>{{ a.name }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="b-pub">Publisher</label>
+                            <select class="form-select" id="b-pub" name="publisher_id" required>
+                                <option value="">Choose</option>
+                                {% for p in publishers %}<option value="{{ p.publisher_id }}" {% if form.get('publisher_id') == p.publisher_id|string %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="b-cat">Category</label>
+                            <select class="form-select" id="b-cat" name="category_id" required>
+                                <option value="">Choose</option>
+                                {% for c in categories %}<option value="{{ c.category_id }}" {% if form.get('category_id') == c.category_id|string %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="b-year">Publish year (optional)</label>
+                            <input class="form-control" id="b-year" name="publish_year" type="number" min="1901" max="2155" value="{{ form.get('publish_year', '') }}">
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label" for="b-cover">Cover (optional)</label>
+                            <input class="form-control" id="b-cover" type="file" name="cover" accept=".png,.jpg,.jpeg,.webp">
+                        </div>
+                    </div>
+                    <button class="btn btn-primary mt-4" type="submit">Add book</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="panel h-100">
+                <h2 class="h4">Add an author</h2>
+                <p class="section-subtitle mb-4">A name, a country and a photo.</p>
+                <form method="POST" action="{{ url_for('admin_dashboard') }}" enctype="multipart/form-data">
+                    <input type="hidden" name="kind" value="author">
+                    <label class="form-label" for="a-name">Author name</label>
+                    <input class="form-control mb-3" id="a-name" name="name" value="{{ form.get('name', '') if form.get('kind') == 'author' else '' }}" required>
+                    <label class="form-label" for="a-country">Country</label>
+                    <input class="form-control mb-3" id="a-country" name="country" value="{{ form.get('country', '') if form.get('kind') == 'author' else '' }}">
+                    <label class="form-label" for="a-photo">Photo (optional)</label>
+                    <input class="form-control mb-4" id="a-photo" type="file" name="photo" accept=".png,.jpg,.jpeg,.webp">
+                    <button class="btn btn-primary" type="submit">Add author</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- BOOKS -->
+<section id="books" class="admin-section">
+    <h2 class="h3 mb-3">Books <span class="text-muted fs-6 fw-normal">({{ books|length }})</span></h2>
+    <div class="panel p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>#</th><th>Title</th><th>Author</th><th class="text-end">Price</th><th>Availability</th><th class="text-end">Actions</th></tr></thead>
+                <tbody>
+                {% for b in books %}
+                <tr>
+                    <td>{{ b.book_id }}</td>
+                    <td>
+                        <a class="text-white text-decoration-none fw-semibold" href="{{ url_for('book_detail', book_id=b.book_id) }}">{{ b.title }}</a>
+                        {% if b.is_featured %}<span class="badge text-bg-warning ms-2">Featured</span>{% endif %}
+                    </td>
+                    <td>{{ b.author_name or '-' }}</td>
+                    <td class="text-end">{{ "%.2f"|format(b.price|float) }}</td>
+                    <td style="min-width:260px">
+                        {% if b.on_loan %}
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="status out">On loan{% if b.borrower %} to {{ b.borrower }}{% endif %}</span>
+                            <form method="POST" action="{{ url_for('admin_dashboard') }}">
+                                <input type="hidden" name="kind" value="return"><input type="hidden" name="book_id" value="{{ b.book_id }}">
+                                <button class="btn btn-outline-primary btn-sm" type="submit">Mark returned</button>
+                            </form>
+                        </div>
+                        {% else %}
+                        <form class="d-flex align-items-center gap-2" method="POST" action="{{ url_for('admin_dashboard') }}">
+                            <span class="status in">Available</span>
+                            <input type="hidden" name="kind" value="lend"><input type="hidden" name="book_id" value="{{ b.book_id }}">
+                            <select class="form-select form-select-sm w-auto" name="member_id" aria-label="Member who borrows {{ b.title }}" required>
+                                <option value="">Lend to…</option>
+                                {% for m in members %}<option value="{{ m.member_id }}">{{ m.name }}</option>{% endfor %}
+                            </select>
+                            <button class="btn btn-gold btn-sm" type="submit">Lend</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <button class="btn btn-outline-primary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#edit-book-{{ b.book_id }}" aria-expanded="false">Edit</button>
+                        <form class="d-inline" method="POST" action="{{ url_for('admin_dashboard') }}">
+                            <input type="hidden" name="kind" value="set_featured"><input type="hidden" name="book_id" value="{{ b.book_id }}">
+                            <button class="btn btn-gold btn-sm" type="submit">Feature</button>
+                        </form>
+                        <form class="d-inline" method="POST" action="{{ url_for('admin_dashboard') }}" onsubmit="return confirm('Delete this book, with its loans and ratings?');">
+                            <input type="hidden" name="kind" value="delete_book"><input type="hidden" name="book_id" value="{{ b.book_id }}">
+                            <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                <tr class="collapse edit-row" id="edit-book-{{ b.book_id }}">
+                    <td colspan="6">
+                        <form method="POST" action="{{ url_for('admin_dashboard') }}">
+                            <input type="hidden" name="kind" value="edit_book"><input type="hidden" name="book_id" value="{{ b.book_id }}">
+                            <div class="row g-3 align-items-end">
+                                <div class="col-md-4"><label class="form-label">Title</label><input class="form-control" name="title" value="{{ b.title }}" required></div>
+                                <div class="col-md-2"><label class="form-label">Price</label><input class="form-control" name="price" type="number" step="0.01" min="0" value="{{ b.price }}" required></div>
+                                <div class="col-md-2"><label class="form-label">Year</label><input class="form-control" name="publish_year" type="number" min="1901" max="2155" value="{{ b.publish_year or '' }}"></div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Author</label>
+                                    <select class="form-select" name="author_id" required>
+                                        {% for a in authors %}<option value="{{ a.author_id }}" {% if a.author_id == b.author_id %}selected{% endif %}>{{ a.name }}</option>{% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Publisher</label>
+                                    <select class="form-select" name="publisher_id" required>
+                                        {% for p in publishers %}<option value="{{ p.publisher_id }}" {% if p.publisher_id == b.publisher_id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Category</label>
+                                    <select class="form-select" name="category_id" required>
+                                        {% for c in categories %}<option value="{{ c.category_id }}" {% if c.category_id == b.category_id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-4"><button class="btn btn-primary w-100" type="submit">Save changes</button></div>
+                            </div>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No books yet. Add the first one above.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<!-- AUTHORS -->
+<section id="authors" class="admin-section">
+    <h2 class="h3 mb-3">Authors <span class="text-muted fs-6 fw-normal">({{ authors|length }})</span></h2>
+    <div class="panel p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>#</th><th>Name</th><th>Country</th><th>Books</th><th class="text-end">Actions</th></tr></thead>
+                <tbody>
+                {% for a in authors %}
+                <tr>
+                    <td>{{ a.author_id }}</td>
+                    <td class="fw-semibold">{{ a.name }}</td>
+                    <td>{{ a.country or '-' }}</td>
+                    <td>{{ a.book_count }}</td>
+                    <td class="text-end text-nowrap">
+                        <button class="btn btn-outline-primary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#edit-author-{{ a.author_id }}" aria-expanded="false">Edit</button>
+                        <form class="d-inline" method="POST" action="{{ url_for('admin_dashboard') }}" onsubmit="return confirm('Delete this author and ALL of their books?');">
+                            <input type="hidden" name="kind" value="delete_author"><input type="hidden" name="author_id" value="{{ a.author_id }}">
+                            <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                <tr class="collapse edit-row" id="edit-author-{{ a.author_id }}">
+                    <td colspan="5">
+                        <form method="POST" action="{{ url_for('admin_dashboard') }}">
+                            <input type="hidden" name="kind" value="edit_author"><input type="hidden" name="author_id" value="{{ a.author_id }}">
+                            <div class="row g-3 align-items-end">
+                                <div class="col-md-5"><label class="form-label">Name</label><input class="form-control" name="name" value="{{ a.name }}" required></div>
+                                <div class="col-md-4"><label class="form-label">Country</label><input class="form-control" name="country" value="{{ a.country or '' }}"></div>
+                                <div class="col-md-3"><button class="btn btn-primary w-100" type="submit">Save changes</button></div>
+                            </div>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted py-4">No authors yet.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{% endblock %}

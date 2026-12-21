@@ -1,0 +1,4 @@
+{% macro stars(value) -%}
+{%- set full = (value or 0)|round|int -%}
+<span class="stars" aria-hidden="true">{{ '★' * full }}<span class="off">{{ '★' * (5 - full) }}</span></span>
+{%- endmacro %}

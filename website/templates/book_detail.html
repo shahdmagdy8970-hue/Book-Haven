@@ -1,0 +1,106 @@
+{% extends "layout.html" %}
+{% from "_stars.html" import stars %}
+{% from "_cover.html" import cover, callno %}
+{% block title %}{{ book.title }}{% endblock %}
+{% block content %}
+<a href="{{ url_for('books') }}" class="text-decoration-none">← Back to the library</a>
+
+<div class="row g-4 mt-1">
+    <div class="col-12 col-md-5 col-lg-4">
+        <div class="cover-wrap rounded-4 border" style="border-color:var(--line)!important">
+            {{ cover(book) }}
+            <span class="callno">{{ callno(book) }}</span>
+        </div>
+    </div>
+
+    <div class="col-12 col-md-7 col-lg-8">
+        {% if book.is_featured %}<span class="badge text-bg-warning mb-3">Featured book</span>{% endif %}
+        <h1 class="display-5 mb-2">{{ book.title }}</h1>
+        <div class="mb-3 text-muted">by <strong class="text-white">{{ book.author_name or 'Unknown author' }}</strong></div>
+
+        <div class="rating-chip mb-3">
+            {% if summary.reviews %}
+            {{ stars(summary.average_rating) }}
+            <span>{{ "%.1f"|format(summary.average_rating|float) }} out of 5 · {{ summary.reviews }} rating{{ '' if summary.reviews == 1 else 's' }}</span>
+            {% else %}
+            <span>No ratings yet</span>
+            {% endif %}
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-4 mb-4">
+            <span class="book-price display-6">{{ "%.2f"|format(book.price|float) }}</span>
+            {% if book.on_loan %}<span class="status out">On loan right now</span>{% else %}<span class="status in">Available to borrow</span>{% endif %}
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mb-4">
+            <form method="POST" action="{{ url_for('books') }}">
+                <input type="hidden" name="kind" value="toggle_favorite">
+                <input type="hidden" name="book_id" value="{{ book.book_id }}">
+                <button class="btn btn-outline-danger" type="submit">
+                    {{ '♥ Remove from favorites' if book.is_favorite else '♡ Add to favorites' }}
+                </button>
+            </form>
+            {% if is_admin %}
+            <form method="POST" action="{{ url_for('books') }}">
+                <input type="hidden" name="kind" value="set_featured">
+                <input type="hidden" name="book_id" value="{{ book.book_id }}">
+                <button class="btn btn-gold" type="submit">Set as featured book</button>
+            </form>
+            <a class="btn btn-outline-primary" href="{{ url_for('admin_dashboard') }}">Manage in admin</a>
+            {% endif %}
+        </div>
+
+        <div class="panel">
+            <h2 class="h5 mb-3">Catalogue record</h2>
+            <dl class="record">
+                <dt>Call number</dt><dd>{{ callno(book) }}</dd>
+                <dt>Author</dt><dd>{{ book.author_name or 'Unknown' }}{% if book.author_country %} ({{ book.author_country }}){% endif %}</dd>
+                <dt>Publisher</dt><dd>{{ book.publisher_name or 'Unknown' }}</dd>
+                <dt>Category</dt><dd>{{ book.category_name or 'Unknown' }}</dd>
+                <dt>Year</dt><dd>{{ book.publish_year or 'Not given' }}</dd>
+            </dl>
+        </div>
+    </div>
+</div>
+
+<section class="panel mt-4">
+    <h2 class="h4 mb-3">Ratings</h2>
+
+
+    <form method="POST" action="{{ url_for('rate_book', book_id=book.book_id) }}"
+          class="d-flex flex-wrap align-items-center gap-2 mb-4">
+        <label for="rating" class="fw-bold mb-0">{{ 'Change your rating' if my_rating else 'Rate this book' }}</label>
+        <select id="rating" name="rating" class="form-select w-auto" required>
+            <option value="" disabled {{ 'selected' if not my_rating }}>Choose 1 to 5</option>
+            {% for n in [5, 4, 3, 2, 1] %}
+            <option value="{{ n }}" {{ 'selected' if my_rating == n }}>{{ n }} {{ '★' * n }}</option>
+            {% endfor %}
+        </select>
+        <button class="btn btn-library" type="submit" name="action" value="save">
+            {{ 'Update rating' if my_rating else 'Save rating' }}
+        </button>
+        {% if my_rating %}
+        <button class="btn btn-outline-danger" type="submit" name="action" value="delete" formnovalidate>Remove my rating</button>
+        {% endif %}
+    </form>
+
+    {% if review_rows %}
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Member</th><th>Rating</th><th>Date</th></tr></thead>
+            <tbody>
+                {% for r in review_rows %}
+                <tr>
+                    <td>{{ r.name }}</td>
+                    <td>{{ stars(r.rating) }} <span class="text-muted">{{ r.rating }}</span></td>
+                    <td>{{ r.review_date }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-muted mb-0">Nobody has rated this book yet. Yours can be the first.</p>
+    {% endif %}
+</section>
+{% endblock %}

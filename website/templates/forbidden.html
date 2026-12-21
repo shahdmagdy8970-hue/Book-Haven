@@ -1,0 +1,9 @@
+{% extends "layout.html" %}
+{% block title %}Administrators only{% endblock %}
+{% block content %}
+<div class="panel text-center py-5 mx-auto" style="max-width:620px">
+    <h1 class="h2 mb-2">This page is for administrators</h1>
+    <p class="text-muted mb-4">Your account can browse the books, keep favorites, search and rate. The management pages need an administrator account.</p>
+    <a class="btn btn-primary" href="{{ url_for('books') }}">Back to the books</a>
+</div>
+{% endblock %}

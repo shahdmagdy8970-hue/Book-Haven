@@ -1,0 +1,12 @@
+{% macro cover(b) -%}
+{% if b.cover %}
+<img class="cover-img" src="{{ url_for('static', filename='images/' ~ b.cover) }}" alt="Cover of {{ b.title }}" loading="lazy">
+{% else %}
+<div class="cover-img cover-fallback tone-{{ b.book_id % 6 }}" role="img" aria-label="Cover of {{ b.title }}">
+    <span class="cf-title">{{ b.title }}</span>
+    <span class="cf-author">{{ b.author_name or '' }}</span>
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro callno(b) -%}{{ (b.category_name or 'GEN')[:3]|upper }} {{ '%03d'|format(b.book_id) }}{%- endmacro %}
